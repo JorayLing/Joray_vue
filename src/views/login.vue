@@ -34,7 +34,7 @@
         </div>
       </div>
     </div>
-    <div class="login">
+    <div class="login" :class="{ 'login-mobile': isMobile }">
       <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="login-form">
         <h2 style="margin-bottom: 1.5vw;">ACCESS POINT</h2>
         <el-form-item class="inputBox" prop="username">
@@ -99,7 +99,7 @@
             type="primary"
             style="width:100%;"
             class="new-login-btn"
-            @click.native.prevent="handleSubmit"
+            @click.native.prevent="handleLogin"
           >
             <span v-if="!loading">{{ isRegisterMode ? 'REGISTER' : 'ENTER' }}</span>
             <span v-else>{{ isRegisterMode ? 'REGISTERING...' : 'ENTERING...' }}</span>
@@ -134,6 +134,7 @@ export default {
   data() {
     return {
       codeUrl: "",
+      isMobile: false,
       loginForm: {
         username: "",
         password: "",
@@ -142,33 +143,6 @@ export default {
         code: "",
         uuid: ""
       },
-    handleSubmit() {
-      if (this.isRegisterMode) {
-        this.handleRegister();
-      } else {
-        this.handleLogin();
-      }
-    },
-    handleRegister() {
-      this.$refs.loginForm.validate(valid => {
-        if (valid) {
-          this.loading = true;
-          const registerData = {
-            username: this.loginForm.username,
-            password: this.loginForm.password
-          };
-          register(registerData).then(() => {
-            this.$message.success("注册成功");
-            this.isRegisterMode = false;
-          }).catch(() => {
-            this.loading = false;
-            if (this.captchaOnOff) {
-              this.getCode();
-            }
-          });
-        }
-      });
-    },
       loginRules: {
         username: [
           { required: true, trigger: "blur"}
@@ -208,9 +182,20 @@ export default {
   mounted() {
     const scene = document.getElementById("scene");
     const parallax = new Parallax(scene);
+    // 初始化检查屏幕尺寸
+    this.checkScreenSize();
+    // 添加窗口大小变化监听
+    window.addEventListener('resize', this.checkScreenSize);
   },
   
   methods: {
+    // 检查屏幕尺寸和宽高比
+    checkScreenSize() {
+      // 考虑移动设备或宽高比小于1的情况
+      const aspectRatio = window.innerWidth / window.innerHeight;
+      // 宽高比小于1.2或宽度小于768px时视为移动设备
+      this.isMobile = aspectRatio < 1.2 || window.innerWidth < 768;
+    },
         validatePassword(rule, value, callback) {
           if (value !== this.loginForm.password) {
             callback(new Error('两次输入密码不一致'));
@@ -243,24 +228,47 @@ export default {
     handleLogin() {
       this.$refs.loginForm.validate(valid => {
         if (valid) {
-          this.loading = true;
-          if (this.loginForm.rememberMe) {
-            Cookies.set("username", this.loginForm.username, { expires: 30 });
-            Cookies.set("password", encrypt(this.loginForm.password), { expires: 30 });
-            Cookies.set('rememberMe', this.loginForm.rememberMe, { expires: 30 });
+          if (this.isRegisterMode) {
+            this.handleRegister();
           } else {
-            Cookies.remove("username");
-            Cookies.remove("password");
-            Cookies.remove('rememberMe');
+            this.doLogin();
           }
-          this.$store.dispatch("Login", this.loginForm).then(() => {
-            this.$router.push({ path: this.redirect || "/" }).catch(()=>{});
-          }).catch(() => {
-            this.loading = false;
-            if (this.captchaOnOff) {
-              this.getCode();
-            }
-          });
+        }
+      });
+    },
+    doLogin() {
+      this.loading = true;
+      if (this.loginForm.rememberMe) {
+        Cookies.set("username", this.loginForm.username, { expires: 30 });
+        Cookies.set("password", encrypt(this.loginForm.password), { expires: 30 });
+        Cookies.set('rememberMe', this.loginForm.rememberMe, { expires: 30 });
+      } else {
+        Cookies.remove("username");
+        Cookies.remove("password");
+        Cookies.remove('rememberMe');
+      }
+      this.$store.dispatch("Login", this.loginForm).then(() => {
+        this.$router.push({ path: this.redirect || "/" }).catch(()=>{});
+      }).catch(() => {
+        this.loading = false;
+        if (this.captchaOnOff) {
+          this.getCode();
+        }
+      });
+    },
+    handleRegister() {
+      this.loading = true;
+      register(this.loginForm).then(() => {
+        this.$message.success("注册成功，请登录");
+        this.isRegisterMode = false;
+        this.loading = false;
+        if (this.captchaOnOff) {
+          this.getCode();
+        }
+      }).catch(() => {
+        this.loading = false;
+        if (this.captchaOnOff) {
+          this.getCode();
         }
       });
     }
@@ -271,6 +279,8 @@ export default {
     if (scene) {
       scene.parallaxInstance = null;
     }
+    // 移除窗口大小变化监听
+    window.removeEventListener('resize', this.checkScreenSize);
   }
 };
 </script>
@@ -292,6 +302,56 @@ export default {
   box-sizing: border-box;
   font-family: "Poppins", sans-serif;
 }
+
+// 添加媒体查询，确保在移动设备上字体大小合适
+@media (max-aspect-ratio: 1.2/1), (max-width: 768px) {
+  .login h2 {
+    font-size: 4vw !important;
+  }
+  
+  .login label {
+    font-size: 3vw !important;
+  }
+  
+  ::v-deep .el-form-item__content {
+    line-height: 2;
+  }
+  
+  ::v-deep .el-input__inner {
+    height: 8vw !important;
+    font-size: 4vw !important;
+  }
+  
+  ::v-deep .el-button--primary {
+    height: 10vw !important;
+  }
+  
+  ::v-deep .el-button--primary span {
+    font-size: 4vw !important;
+  }
+  
+  ::v-deep .el-checkbox__label {
+    font-size: 3vw !important;
+  }
+  
+  ::v-deep .el-checkbox__inner {
+    width: 5vw !important;
+    height: 5vw !important;
+  }
+  
+  .login-code {
+    height: 8vw !important;
+  }
+  
+  .login-code-img {
+    height: 100% !important;
+    width: auto !important;
+  }
+  
+  .link-type {
+    font-size: 3vw !important;
+  }
+}
 section {
   position: relative;
   display: flex;
@@ -303,11 +363,11 @@ section {
 }
 .container {
   position: absolute;
-  left: -10%;
+  // left: -10%;
   width: 120%;
   height: 100vh;
   background: url("~@/assets/images/bg.png");
-  filter: brightness(0.8);
+  filter: brightness(0.7);
 }
 .container #scene .layer {
   position: absolute;
@@ -338,6 +398,17 @@ section {
   backdrop-filter: blur(6px);
   border: 1px solid rgba(120, 220, 200, 0.25);
   box-shadow: 0 0 3vw rgba(120, 220, 200, 0.15),  inset 0 0 1vw rgba(0, 0, 0, 0.6);
+}
+/* 移动设备样式 */
+.login.login-mobile {
+  right: 0;
+  width: 100vw;
+  height: 100vh;
+  top: 0;
+  transform: none;
+  padding: 5vw;
+  border: none;
+  box-shadow: none;
 }
 .login h2 {
   // margin: 0 0 0.5vw;

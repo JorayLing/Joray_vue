@@ -145,12 +145,16 @@
           <el-table-column label="手机号码" align="center" key="phonenumber" prop="phonenumber" v-if="columns[4].visible" width="120" />
           <el-table-column label="用户状态" align="center" key="useFlag" v-if="columns[5].visible">
             <template slot-scope="scope">
-              <el-switch
+              <el-select
                 v-model="scope.row.useFlag"
-                active-value="0"
-                inactive-value="1"
+                placeholder="请选择用户状态"
+                size="small"
                 @change="handleStatusChange(scope.row)"
-              ></el-switch>
+              >
+                <el-option label="启用" value="0"></el-option>
+                <el-option label="禁用" value="1"></el-option>
+                <el-option label="新用户" value="2"></el-option>
+              </el-select>
             </template>
           </el-table-column>
           <el-table-column label="创建时间" align="center" prop="createTime" v-if="columns[6].visible" width="160">
@@ -256,13 +260,11 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="用户状态">
-              <el-radio-group v-model="form.useFlag">
-                <el-radio
-                  v-for="dict in dict.type.sys_normal_disable"
-                  :key="dict.value"
-                  :label="dict.value"
-                >{{dict.label}}</el-radio>
-              </el-radio-group>
+              <el-select v-model="form.useFlag" placeholder="请选择用户状态">
+                <el-option label="启用" value="0"></el-option>
+                <el-option label="禁用" value="1"></el-option>
+                <el-option label="新用户" value="2"></el-option>
+              </el-select>
             </el-form-item>
           </el-col>
         </el-row>
@@ -497,13 +499,22 @@ export default {
     },
     // 用户状态修改
     handleStatusChange(row) {
-      let text = row.useFlag === "0" ? "启用" : "停用";
-      this.$modal.confirm('确认要"' + text + '""' + row.userName + '"用户吗？').then(function() {
+      // 保存原始状态，用于取消操作时恢复
+      const originalStatus = row.useFlag;
+      // 根据新状态生成操作文本
+      let text = {
+        '0': '启用',
+        '1': '禁用',
+        '2': '设为新用户'
+      }[row.useFlag] || '修改状态';
+      
+      this.$modal.confirm('确认要"' + text + '""' + row.userName + '"用户吗？').then(() => {
         return changeUserStatus(row.userId, row.useFlag);
       }).then(() => {
         this.$modal.msgSuccess(text + "成功");
-      }).catch(function() {
-        row.useFlag = row.useFlag === "0" ? "1" : "0";
+      }).catch(() => {
+        // 取消操作时恢复原始状态
+        row.useFlag = originalStatus;
       });
     },
     // 取消按钮
